@@ -1,5 +1,5 @@
-import { app, globalShortcut, Menu, safeStorage, session as electronSession, shell, systemPreferences } from 'electron';
-import type { WebContents } from 'electron';
+import { app, globalShortcut, Menu, nativeImage, safeStorage, session as electronSession, shell, systemPreferences, Tray } from 'electron';
+import type { NativeImage, WebContents } from 'electron';
 import { join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { IPC } from '../shared/ipc';
@@ -27,6 +27,14 @@ const platform = process.platform;
 const clickThrough = platform === 'win32' || platform === 'darwin';
 
 if (platform === 'win32') app.setAppUserModelId('com.hisokadrip.interviewcopilot');
+
+let tray: Tray | null = null;
+
+function loadIcon(): NativeImage | undefined {
+  const file = app.isPackaged ? join(process.resourcesPath, 'icon.png') : join(app.getAppPath(), 'build', 'icon.png');
+  const image = nativeImage.createFromPath(file);
+  return image.isEmpty() ? undefined : image;
+}
 
 function safeStorageCodec(): SecretCodec {
   return {
@@ -112,6 +120,7 @@ function bootstrap(): void {
     }
   );
 
+  const appIcon = loadIcon();
   windows = new WindowManager({
     preload: preloadPath,
     rendererUrl,
@@ -119,8 +128,8 @@ function bootstrap(): void {
     settings,
     logger,
     clickThrough,
+    icon: appIcon,
     onOverlayVisibility: (visible) => windows?.broadcast(IPC.overlayState, { visible }),
-    onMainClosed: () => app.quit(),
     onMainRendererGone: () => session?.audioEnded('The capture window stopped unexpectedly. Start listening again.')
   });
   const windowManager = windows;
@@ -221,9 +230,35 @@ function bootstrap(): void {
     }
   }
 
+  if (appIcon) {
+    try {
+      tray = new Tray(appIcon.resize({ width: platform === 'darwin' ? 18 : 16, height: platform === 'darwin' ? 18 : 16 }));
+      tray.setToolTip('Interview Copilot');
+      tray.setContextMenu(
+        Menu.buildFromTemplate([
+          { label: 'Open Interview Copilot', click: () => windowManager.focusMain() },
+          { label: 'Start or stop listening', click: () => void activeSession.toggle() },
+          { label: 'Show or hide overlay', click: () => windowManager.toggleOverlay() },
+          { type: 'separator' },
+          { label: 'Quit', click: () => app.quit() }
+        ])
+      );
+      tray.on('click', () => windowManager.focusMain());
+      windowManager.hideOnClose = true;
+    } catch (error) {
+      logger.warn('tray is not available, closing the window will quit', error);
+    }
+  }
+
   app.on('second-instance', () => windowManager.focusMain());
-  app.on('before-quit', () => windowManager.dispose());
+  app.on('activate', () => windowManager.focusMain());
+  app.on('before-quit', () => {
+    windowManager.prepareQuit();
+    windowManager.dispose();
+  });
   app.on('will-quit', () => {
+    tray?.destroy();
+    tray = null;
     hotkeys.dispose();
     globalShortcut.unregisterAll();
     void activeSession.dispose();

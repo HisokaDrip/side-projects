@@ -65,6 +65,7 @@ On macOS, use Cmd instead of Ctrl. The hotkeys are global, so while the app runs
 - On Windows and macOS, clicks pass through the overlay to the window underneath, except on its header and resize corner. Hover over the header to use its buttons or drag it, and resize the overlay from the bottom-right corner. On Linux the overlay takes clicks like a normal window.
 - It is left out of screen sharing and recordings on Windows 10 version 2004 or later and on macOS. This uses the operating system's capture-exclusion flag, which Linux doesn't have. Turn it off under Settings, Overlay and privacy, if you want it to appear in your own recordings.
 - Its position, size and font size are remembered.
+- Closing the main window hides it to the system tray, which also removes its taskbar button. The overlay and listening keep running. Click the tray icon to bring the window back, or right-click it to start or stop listening, toggle the overlay or quit.
 
 ## Models
 

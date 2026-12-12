@@ -1,5 +1,5 @@
 import { BrowserWindow, screen } from 'electron';
-import type { Rectangle, WebContents } from 'electron';
+import type { NativeImage, Rectangle, WebContents } from 'electron';
 import { join } from 'node:path';
 import type { Logger } from './log';
 import type { Bounds, SettingsStore } from './settings';
@@ -39,8 +39,8 @@ export interface WindowDeps {
   settings: SettingsStore;
   logger: Logger;
   clickThrough: boolean;
+  icon: NativeImage | undefined;
   onOverlayVisibility(visible: boolean): void;
-  onMainClosed(): void;
   onMainRendererGone(): void;
 }
 
@@ -50,6 +50,8 @@ export class WindowManager {
   private dragOrigin: Rectangle | null = null;
   private saveTimer: NodeJS.Timeout | null = null;
   private interactive = false;
+  private quitting = false;
+  hideOnClose = false;
 
   constructor(private readonly deps: WindowDeps) {}
 
@@ -100,13 +102,18 @@ export class WindowManager {
       title: 'Interview Copilot',
       backgroundColor: '#0a0a0a',
       autoHideMenuBar: true,
+      ...(this.deps.icon ? { icon: this.deps.icon } : {}),
       webPreferences: this.webPreferences({ autoplayPolicy: 'no-user-gesture-required', spellcheck: false })
     });
     win.setContentProtection(this.deps.settings.prefs.hideFromCapture);
     win.once('ready-to-show', () => win.show());
+    win.on('close', (event) => {
+      if (this.quitting || !this.hideOnClose) return;
+      event.preventDefault();
+      win.hide();
+    });
     win.on('closed', () => {
       this.main = null;
-      this.deps.onMainClosed();
     });
     win.webContents.on('render-process-gone', (_event, details) => {
       this.deps.logger.error('main window renderer exited', details);
@@ -277,6 +284,14 @@ export class WindowManager {
     if (win.isMinimized()) win.restore();
     win.show();
     win.focus();
+  }
+
+  prepareQuit(): void {
+    this.quitting = true;
+  }
+
+  isMainVisible(): boolean {
+    return this.main !== null && !this.main.isDestroyed() && this.main.isVisible();
   }
 
   dispose(): void {

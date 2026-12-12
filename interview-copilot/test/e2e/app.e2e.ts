@@ -234,6 +234,30 @@ describe('Interview Copilot', () => {
     expect(overlayFocused).toBe(false);
   });
 
+  it('keeps running in the tray when the main window is closed', async () => {
+    const connection = deepgram.latest;
+    await app.evaluate(({ BrowserWindow }) => {
+      BrowserWindow.getAllWindows()
+        .find((win) => win.webContents.getURL().endsWith('index.html'))
+        ?.close();
+    });
+    await eventually(async () => {
+      const info = await windows(app);
+      return info.some((win) => win.url.endsWith('index.html') && !win.visible);
+    });
+    expect((await overlayInfo(app)).visible).toBe(true);
+    expect(connection.controls).not.toContain('CloseStream');
+
+    anthropic.enqueue({ text: 'WAIT: Let them finish, then ask which teams the survey covered.' });
+    connection.sendResult('And the numbers are only getting worse every year.', { isFinal: true, speechFinal: true });
+    await overlay.locator('.overlay.kind-wait .ov-answer', { hasText: 'Let them finish' }).waitFor({ timeout: 15_000 });
+
+    await app.evaluate(({ app: electronApp }) => {
+      electronApp.emit('second-instance');
+    });
+    await eventually(async () => (await windows(app)).some((win) => win.url.endsWith('index.html') && win.visible));
+  });
+
   it('stops listening and closes the stream', async () => {
     const connection = deepgram.latest;
     await main.getByRole('button', { name: 'Stop listening' }).click();
