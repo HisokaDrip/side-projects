@@ -1,0 +1,51 @@
+appId: com.hisokadrip.interviewcopilot
+productName: Interview Copilot
+copyright: Copyright (c) 2026 HisokaDrip
+
+directories:
+  output: dist
+  buildResources: build
+
+files:
+  - out/**
+  - package.json
+
+electronFuses:
+  runAsNode: false
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  onlyLoadAppFromAsar: true
+
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: Interview Copilot
+  artifactName: Interview-Copilot-Setup-${version}.${ext}
+
+mac:
+  target:
+    - target: dmg
+      arch: [x64, arm64]
+  category: public.app-category.productivity
+  identity: '-'
+  hardenedRuntime: true
+  entitlements: build/entitlements.mac.plist
+  entitlementsInherit: build/entitlements.mac.plist
+  extendInfo:
+    NSMicrophoneUsageDescription: Interview Copilot listens to the audio input you pick so it can transcribe the other side of a call.
+
+dmg:
+  artifactName: Interview-Copilot-${version}-${arch}.${ext}
+
+linux:
+  target: [AppImage]
+  category: Utility
+  artifactName: Interview-Copilot-${version}.${ext}
