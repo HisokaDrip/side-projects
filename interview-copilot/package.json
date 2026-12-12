@@ -16,7 +16,10 @@
     "node": ">=20"
   },
   "scripts": {
+    "electron:install": "node node_modules/electron/install.js",
+    "predev": "npm run electron:install",
     "dev": "electron-vite dev",
+    "prestart": "npm run electron:install",
     "start": "electron-vite preview",
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json && tsc --noEmit -p tsconfig.e2e.json",
     "build": "npm run typecheck && electron-vite build",
